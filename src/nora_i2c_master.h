@@ -1,22 +1,22 @@
-#ifndef DSPIC33AK_I2C_MASTER_H
-#define DSPIC33AK_I2C_MASTER_H
+#ifndef NORA_I2C_MASTER_H
+#define NORA_I2C_MASTER_H
 
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
 
-#include "dspic33ak_i2c.h"
+#include "nora_i2c.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * dsPIC33AK I2C master driver interface.
+ * NORA I2C bus-master interface.
  *
  * Include this header to use the I2C peripheral as a bus master. The shared
- * instance / status types live in dspic33ak_i2c.h (included above); the slave
- * role is in dspic33ak_i2c_slave.h. A program may include either or both.
+ * instance / status types live in nora_i2c.h (included above); the slave
+ * role is in nora_i2c_slave.h. A program may include either or both.
  *
  * Design policy:
  *   - The normal user-facing API is blocking and easy to use.
@@ -39,44 +39,45 @@ typedef struct {
      * no-STOP transaction left pending is recovered on the next public
      * transaction API call after this timeout has elapsed.
      */
-    dspic33ak_i2c_get_ms_fn get_ms;
+    nora_i2c_get_ms_fn get_ms;
     uint32_t pending_timeout_ms;
-} dspic33ak_i2c_config_t;
+} nora_i2c_config_t;
 
 /* Normal blocking API ----------------------------------------------------- */
 
-dspic33ak_i2c_status_t dspic33ak_i2c_init(
-    dspic33ak_i2c_instance_t inst,
-    const dspic33ak_i2c_config_t *config);
+nora_i2c_status_t nora_i2c_init(
+    nora_i2c_instance_t inst,
+    const nora_i2c_config_t *config);
 
 /*
  * Update the I2C bus speed for an initialized idle instance.
  *
- * The selected instance must be initialized and idle. This API updates LBRG
- * and HBRG using the same BRG calculation as dspic33ak_i2c_init().
+ * The selected instance must be initialized and idle. This API updates the
+ * selected backend's timing divider using the same calculation as
+ * nora_i2c_init().
  *
- * Returns DSPIC33AK_I2C_ERR_BUSY if the host state machine is active or a
+ * Returns NORA_I2C_ERR_BUSY if the host state machine is active or a
  * no-STOP transaction is pending.
  */
-dspic33ak_i2c_status_t dspic33ak_i2c_set_bus_speed(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_set_bus_speed(
+    nora_i2c_instance_t inst,
     uint32_t fcy_hz,
     uint32_t bus_hz);
 
-dspic33ak_i2c_status_t dspic33ak_i2c_write(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_write(
+    nora_i2c_instance_t inst,
     uint8_t addr7,
     const uint8_t *tx,
     size_t tx_len);
 
-dspic33ak_i2c_status_t dspic33ak_i2c_read(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_read(
+    nora_i2c_instance_t inst,
     uint8_t addr7,
     uint8_t *rx,
     size_t rx_len);
 
-dspic33ak_i2c_status_t dspic33ak_i2c_write_read(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_write_read(
+    nora_i2c_instance_t inst,
     uint8_t addr7,
     const uint8_t *tx,
     size_t tx_len,
@@ -88,20 +89,20 @@ dspic33ak_i2c_status_t dspic33ak_i2c_write_read(
  * I2C xfer_pending style transfers.
  */
 
-dspic33ak_i2c_status_t dspic33ak_i2c_master_write_no_stop(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_master_write_no_stop(
+    nora_i2c_instance_t inst,
     uint8_t addr7,
     const uint8_t *tx,
     size_t tx_len);
 
-dspic33ak_i2c_status_t dspic33ak_i2c_master_read_after_restart(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_master_read_after_restart(
+    nora_i2c_instance_t inst,
     uint8_t addr7,
     uint8_t *rx,
     size_t rx_len);
 
-dspic33ak_i2c_status_t dspic33ak_i2c_master_stop(
-    dspic33ak_i2c_instance_t inst);
+nora_i2c_status_t nora_i2c_master_stop(
+    nora_i2c_instance_t inst);
 
 /* Low-level primitive API -------------------------------------------------
  * These functions are intentionally small. The blocking API above is built
@@ -111,83 +112,82 @@ dspic33ak_i2c_status_t dspic33ak_i2c_master_stop(
  * transaction APIs. Low-level primitive APIs do not enforce pending-state
  * sequencing.
  *
- * Normal application code should usually use dspic33ak_i2c_write(),
- * dspic33ak_i2c_read(), or dspic33ak_i2c_write_read().
+ * Normal application code should usually use nora_i2c_write(),
+ * nora_i2c_read(), or nora_i2c_write_read().
  */
 
-dspic33ak_i2c_status_t dspic33ak_i2c_ll_start_issue(
-    dspic33ak_i2c_instance_t inst);
-bool dspic33ak_i2c_ll_start_busy(dspic33ak_i2c_instance_t inst);
-bool dspic33ak_i2c_ll_start_done(dspic33ak_i2c_instance_t inst);
+nora_i2c_status_t nora_i2c_ll_start_issue(
+    nora_i2c_instance_t inst);
+bool nora_i2c_ll_start_busy(nora_i2c_instance_t inst);
+bool nora_i2c_ll_start_done(nora_i2c_instance_t inst);
 
 /*
  * Repeated START primitive.
  *
  * A repeated START is a START condition generated without a preceding STOP.
- * The implementation uses the dsPIC33AK RSEN request bit and confirms
- * completion using RSEN clear plus STARTE set.
+ * The selected backend issues the condition and reports its completion.
  */
-dspic33ak_i2c_status_t dspic33ak_i2c_ll_restart_issue(
-    dspic33ak_i2c_instance_t inst);
-bool dspic33ak_i2c_ll_restart_busy(dspic33ak_i2c_instance_t inst);
-bool dspic33ak_i2c_ll_restart_done(dspic33ak_i2c_instance_t inst);
+nora_i2c_status_t nora_i2c_ll_restart_issue(
+    nora_i2c_instance_t inst);
+bool nora_i2c_ll_restart_busy(nora_i2c_instance_t inst);
+bool nora_i2c_ll_restart_done(nora_i2c_instance_t inst);
 
-dspic33ak_i2c_status_t dspic33ak_i2c_ll_stop_issue(
-    dspic33ak_i2c_instance_t inst);
-bool dspic33ak_i2c_ll_stop_busy(dspic33ak_i2c_instance_t inst);
-bool dspic33ak_i2c_ll_stop_done(dspic33ak_i2c_instance_t inst);
+nora_i2c_status_t nora_i2c_ll_stop_issue(
+    nora_i2c_instance_t inst);
+bool nora_i2c_ll_stop_busy(nora_i2c_instance_t inst);
+bool nora_i2c_ll_stop_done(nora_i2c_instance_t inst);
 
-dspic33ak_i2c_status_t dspic33ak_i2c_ll_write_byte_issue(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_ll_write_byte_issue(
+    nora_i2c_instance_t inst,
     uint8_t data);
-bool dspic33ak_i2c_ll_write_byte_busy(dspic33ak_i2c_instance_t inst);
-bool dspic33ak_i2c_ll_write_byte_acked(dspic33ak_i2c_instance_t inst);
+bool nora_i2c_ll_write_byte_busy(nora_i2c_instance_t inst);
+bool nora_i2c_ll_write_byte_acked(nora_i2c_instance_t inst);
 
-dspic33ak_i2c_status_t dspic33ak_i2c_ll_read_byte_issue(
-    dspic33ak_i2c_instance_t inst);
-bool dspic33ak_i2c_ll_read_byte_ready(dspic33ak_i2c_instance_t inst);
-dspic33ak_i2c_status_t dspic33ak_i2c_ll_read_byte_get(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_ll_read_byte_issue(
+    nora_i2c_instance_t inst);
+bool nora_i2c_ll_read_byte_ready(nora_i2c_instance_t inst);
+nora_i2c_status_t nora_i2c_ll_read_byte_get(
+    nora_i2c_instance_t inst,
     uint8_t *data);
 
-dspic33ak_i2c_status_t dspic33ak_i2c_ll_ack_issue(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_ll_ack_issue(
+    nora_i2c_instance_t inst,
     bool ack);
-bool dspic33ak_i2c_ll_ack_busy(dspic33ak_i2c_instance_t inst);
+bool nora_i2c_ll_ack_busy(nora_i2c_instance_t inst);
 
-bool dspic33ak_i2c_ll_has_error(dspic33ak_i2c_instance_t inst);
-bool dspic33ak_i2c_ll_has_nack(dspic33ak_i2c_instance_t inst);
-bool dspic33ak_i2c_ll_has_collision(dspic33ak_i2c_instance_t inst);
+bool nora_i2c_ll_has_error(nora_i2c_instance_t inst);
+bool nora_i2c_ll_has_nack(nora_i2c_instance_t inst);
+bool nora_i2c_ll_has_collision(nora_i2c_instance_t inst);
 
 /* Interrupt helper API ----------------------------------------------------
  * This is deliberately small. The driver does not force an interrupt-driven
  * transfer engine. Users may call these helpers from their own ISR design.
  *
- * Current sandbox implementation returns DSPIC33AK_I2C_ERR_UNSUPPORTED.
+ * Current sandbox implementation returns NORA_I2C_ERR_UNSUPPORTED.
  * These functions are reserved for a future small interrupt helper layer.
  */
 
-#define DSPIC33AK_I2C_IRQ_TRANSFER_DONE   (1u << 0)
-#define DSPIC33AK_I2C_IRQ_ERROR           (1u << 1)
-#define DSPIC33AK_I2C_IRQ_BUS_COLLISION   (1u << 2)
-#define DSPIC33AK_I2C_IRQ_ALL             (DSPIC33AK_I2C_IRQ_TRANSFER_DONE | \
-                                           DSPIC33AK_I2C_IRQ_ERROR | \
-                                           DSPIC33AK_I2C_IRQ_BUS_COLLISION)
+#define NORA_I2C_IRQ_TRANSFER_DONE   (1u << 0)
+#define NORA_I2C_IRQ_ERROR           (1u << 1)
+#define NORA_I2C_IRQ_BUS_COLLISION   (1u << 2)
+#define NORA_I2C_IRQ_ALL             (NORA_I2C_IRQ_TRANSFER_DONE | \
+                                           NORA_I2C_IRQ_ERROR | \
+                                           NORA_I2C_IRQ_BUS_COLLISION)
 
-dspic33ak_i2c_status_t dspic33ak_i2c_irq_enable(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_irq_enable(
+    nora_i2c_instance_t inst,
     uint32_t irq_mask);
 
-dspic33ak_i2c_status_t dspic33ak_i2c_irq_disable(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_irq_disable(
+    nora_i2c_instance_t inst,
     uint32_t irq_mask);
 
-dspic33ak_i2c_status_t dspic33ak_i2c_irq_clear(
-    dspic33ak_i2c_instance_t inst,
+nora_i2c_status_t nora_i2c_irq_clear(
+    nora_i2c_instance_t inst,
     uint32_t irq_mask);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* DSPIC33AK_I2C_MASTER_H */
+#endif /* NORA_I2C_MASTER_H */
