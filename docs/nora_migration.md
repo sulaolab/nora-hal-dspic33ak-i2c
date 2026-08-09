@@ -151,11 +151,13 @@ Everything above describes the state as published on 2026-08-08, when every file
 class of error that the identity proof above cannot see, and it was fixed here first
 rather than waiting for the next upstream refresh.
 
-* `src/README.md` — two mentions of the `dsPIC33A` backend, plus the claim that "every
-  `.c` has a paired `.h`", which stopped being true when the refresh replaced
-  `..._common.h` with `..._internal.h`: `..._common.c` now shares the internal header
-  with the master and slave engines. (That sentence is in the root README; the folder
-  README's own wording was already correct.)
+* `src/README.md` — two mentions of the `dsPIC33A` backend, corrected to `dsPIC33AK`.
+  The folder README's own description of the `.c` / `.h` pairing was already correct.
+* `README.md` (repository root) — the claim that "every `.c` has a paired `.h`" stopped
+  being true when the refresh replaced `..._common.h` with `..._internal.h`:
+  `..._common.c` now shares that internal header with the master and slave engines.
+  This is the one correction in this list that is outside `src/`, so it does not affect
+  the byte-identity claim.
 * `src/nora_i2c_dspic33ak_device.h`, `..._internal.h`, `..._reg.h` — four comments said
   `dsPIC33A` where they mean the dsPIC33AK backend. The `dsPIC33A/h/` DFP path in
   `..._reg.h` was left alone; it is a literal directory name.
@@ -178,9 +180,11 @@ in that diff and are therefore invisible to it:
 * **A document that omits a file the refresh added.** An absent line produces no diff
   line at all.
 
-Both are real here. Neither is detectable by reverse-normalisation; both are detectable
-by resolving every `nora_*.{c,h}` mentioned in prose against the actual contents of
-`src/`, which is now how they were found.
+Both blind spots were observed across the NORA-HAL migration fleet; the subset that
+affected *this* repository is the list above. Neither is detectable by
+reverse-normalisation. What does detect them is resolving every `nora_*.{c,h}`
+mentioned in prose against the actual contents of `src/`, and reading every
+`dsPIC33A` / `Nora` hit rather than counting them — which is how these were found.
 
 ## Hardware evidence
 
