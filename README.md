@@ -1,12 +1,20 @@
-# dspic33ak-hal-i2c
+# nora-hal-dspic33ak-i2c
+
+Small, readable I2C HAL for Microchip dsPIC33AK devices, with both a blocking
+**master** API and an interrupt-driven, callback-based **slave** API — part of
+**NORA-HAL** (Native On-chip Resource Assistant), a HAL family whose public API
+is namespaced `nora_*` / `NORA_*`.
 
 > Want to run it on hardware first?
 > Start with [dspic33ak-hal-starter](https://github.com/sulaolab/dspic33ak-hal-starter),
-> which vendors validated snapshots of the dsPIC33AK HAL repositories and
+> which vendors validated snapshots of the NORA-HAL repositories and
 > provides a ready-to-build MPLAB X project for the dsPIC33AK Curiosity board.
 
-Small, readable I2C HAL for Microchip dsPIC33AK devices, with both a blocking
-**master** API and an interrupt-driven, callback-based **slave** API.
+> **This repository is a published snapshot, not the development tree.** Every
+> file under `src/` is byte-identical to its counterpart in
+> `dspic33ak-hal-starter`, which is in turn byte-identical to the audio-board
+> project that runs these sources on hardware. Fixes flow *into* here from that
+> validated tree — see [docs/nora_migration.md](docs/nora_migration.md).
 
 This project is intended as a compact alternative to large generated driver code.
 The goal is not to hide everything behind a framework, but to provide a simple
@@ -15,11 +23,37 @@ driver that is easy to read, test, modify, and adapt.
 The master and slave roles live in separate headers so a program includes only
 what it uses:
 
-* `dspic33ak_i2c_master.h` — bus-master API (include for master use)
-* `dspic33ak_i2c_slave.h` — slave/device API (include for slave use)
-* `dspic33ak_i2c.h` — shared types and lifecycle, pulled in by both
+* `nora_i2c_master.h` — bus-master API (include for master use)
+* `nora_i2c_slave.h` — slave/device API (include for slave use)
+* `nora_i2c.h` — shared types and lifecycle, pulled in by both
 
 A program may include either or both.
+
+## Naming
+
+The public API is `nora_*` / `NORA_*`. It replaces the `dspic33ak_*` /
+`DSPIC33AK_*` namespace this repository used before 2026-08, and **there are no
+compatibility aliases** — a consumer moving to this version renames its call
+sites. Apart from the rename, **the public API is unchanged**: the same 41
+functions and 23 macros/enumerators, with the same signatures and the same
+meanings. The work that came with this version is all below the contract (the
+interrupt bits are now reached through the DFP bit aliases instead of a
+pointer table).
+
+The chip name survives in exactly two places, both deliberate:
+
+* **Implementation file names** carry a backend tag: `nora_i2c_dspic33ak_master.c`
+  is the dsPIC33AK backend of the processor-neutral `nora_i2c_master.h`. A second
+  processor would add its own `nora_i2c_<tag>_master.c` beside it, not a second
+  header.
+* **Backend-private identifiers** inside those files (register-layer macros and
+  statics), which no caller sees. The two internal headers carry the tag for the
+  same reason.
+
+The tag is `_dspic33ak`, the device family this backend actually drives — not
+`_dspic33a`, which is the *core* family name (dsPIC33A) and one level too
+coarse. A dsPIC33CK backend would be tagged `_dspic33ck`: a different silicon
+family (dsPIC33**C**), and never abbreviated to `_dspic33c`.
 
 ## Status
 
@@ -66,26 +100,26 @@ This driver is intentionally small.
 
 ```text
 src/
-  dspic33ak_i2c.h          shared types + lifecycle (is_present / is_initialized / deinit)
-  dspic33ak_i2c_master.h   master config + blocking / low-level / irq API
-  dspic33ak_i2c_slave.h    slave config (callbacks) + slave API
-  dspic33ak_i2c_master.c   master engine
-  dspic33ak_i2c_slave.c    slave interrupt engine
-  dspic33ak_i2c_common.c   shared primitives (instance validation, register
+  nora_i2c.h          shared types + lifecycle (is_present / is_initialized / deinit)
+  nora_i2c_master.h   master config + blocking / low-level / irq API
+  nora_i2c_slave.h    slave config (callbacks) + slave API
+  nora_i2c_dspic33ak_master.c   master engine
+  nora_i2c_dspic33ak_slave.c    slave interrupt engine
+  nora_i2c_dspic33ak_common.c   shared primitives (instance validation, register
                            resolution, BRG calc, presence)
-  dspic33ak_i2c_common.h
-  dspic33ak_i2c_device.c   device register mapping
-  dspic33ak_i2c_device.h
-  dspic33ak_i2c_reg.h      internal register/bit definitions
+  nora_i2c_dspic33ak_internal.h
+  nora_i2c_dspic33ak_device.c   device register mapping
+  nora_i2c_dspic33ak_device.h
+  nora_i2c_dspic33ak_reg.h      internal register/bit definitions
 ```
 
-Every `.c` has a paired `.h`; `dspic33ak_i2c.h` and `dspic33ak_i2c_reg.h` are
+Every `.c` has a paired `.h`; `nora_i2c.h` and `nora_i2c_dspic33ak_reg.h` are
 header-only.
 
 ## Basic usage (master)
 
 ```c
-#include "dspic33ak_i2c_master.h"
+#include "nora_i2c_master.h"
 
 static uint32_t app_get_ms(void)
 {
@@ -94,7 +128,7 @@ static uint32_t app_get_ms(void)
 
 void app_i2c_init(void)
 {
-    const dspic33ak_i2c_config_t cfg = {
+    const nora_i2c_config_t cfg = {
         .fcy_hz             = 100000000u,
         .bus_hz             = 400000u,
         .timeout_ms         = 10u,
@@ -102,7 +136,7 @@ void app_i2c_init(void)
         .pending_timeout_ms = 0u,
     };
 
-    (void)dspic33ak_i2c_init(DSPIC33AK_I2C_INST_2, &cfg);
+    (void)nora_i2c_init(NORA_I2C_INST_2, &cfg);
 }
 ```
 
@@ -118,7 +152,7 @@ the R/W bit.
 The bus speed of an already initialized instance can be changed at runtime:
 
 ```c
-(void)dspic33ak_i2c_set_bus_speed(DSPIC33AK_I2C_INST_2,
+(void)nora_i2c_set_bus_speed(NORA_I2C_INST_2,
                                   100000000u,   /* fcy_hz */
                                   100000u);     /* bus_hz */
 ```
@@ -128,18 +162,18 @@ The HAL accepts an arbitrary `bus_hz` value and computes `LBRG` / `HBRG` from
 resulting BRG register range is not validated, so the caller is responsible for
 passing an `fcy_hz` / `bus_hz` combination the device can represent.
 
-This API uses the same BRG calculation as `dspic33ak_i2c_init()`. The peripheral
+This API uses the same BRG calculation as `nora_i2c_init()`. The peripheral
 is briefly turned off (`CON1.ON`) around the BRG write and its previous ON state
 is restored.
 
 The instance must be initialized and idle. The call returns:
 
-* `DSPIC33AK_I2C_ERR_INVALID_ARG` if `inst` is invalid or `fcy_hz` / `bus_hz` is `0`
-* `DSPIC33AK_I2C_ERR_NOT_PRESENT` if the instance does not exist on the device
-* `DSPIC33AK_I2C_ERR_NOT_INITIALIZED` if the instance has not been initialized
-* `DSPIC33AK_I2C_ERR_BUSY` if the host state machine is active or a no-STOP
+* `NORA_I2C_ERR_INVALID_ARG` if `inst` is invalid or `fcy_hz` / `bus_hz` is `0`
+* `NORA_I2C_ERR_NOT_PRESENT` if the instance does not exist on the device
+* `NORA_I2C_ERR_NOT_INITIALIZED` if the instance has not been initialized
+* `NORA_I2C_ERR_BUSY` if the host state machine is active or a no-STOP
   transaction is pending
-* `DSPIC33AK_I2C_OK` on success
+* `NORA_I2C_OK` on success
 
 It does not run stale pending recovery; recovery stays the responsibility of the
 read-after-restart / stop / deinit paths.
@@ -152,7 +186,7 @@ uint8_t tx[2] = {
     0x02u,
 };
 
-(void)dspic33ak_i2c_write(DSPIC33AK_I2C_INST_2,
+(void)nora_i2c_write(NORA_I2C_INST_2,
                           0x48u,
                           tx,
                           sizeof(tx));
@@ -166,7 +200,7 @@ Typical register read sequence:
 uint8_t reg = 0x00u;
 uint8_t rx[2];
 
-(void)dspic33ak_i2c_write_read(DSPIC33AK_I2C_INST_2,
+(void)nora_i2c_write_read(NORA_I2C_INST_2,
                                0x1au,
                                &reg,
                                1u,
@@ -179,7 +213,7 @@ read phase.
 
 ## Pending transaction API
 
-For register-read style transfers, the normal `dspic33ak_i2c_write_read()` API
+For register-read style transfers, the normal `nora_i2c_write_read()` API
 is usually sufficient.
 
 For applications that need explicit control over a repeated START sequence, the
@@ -189,27 +223,27 @@ driver also provides a pending transaction API:
 uint8_t reg = 0x00u;
 uint8_t rx[2];
 
-(void)dspic33ak_i2c_master_write_no_stop(DSPIC33AK_I2C_INST_2,
+(void)nora_i2c_master_write_no_stop(NORA_I2C_INST_2,
                                          0x1au,
                                          &reg,
                                          1u);
 
-(void)dspic33ak_i2c_master_read_after_restart(DSPIC33AK_I2C_INST_2,
+(void)nora_i2c_master_read_after_restart(NORA_I2C_INST_2,
                                               0x1au,
                                               rx,
                                               sizeof(rx));
 ```
 
-`dspic33ak_i2c_master_write_no_stop()` starts a master write transaction and
+`nora_i2c_master_write_no_stop()` starts a master write transaction and
 leaves the bus active without issuing STOP.
 
-`dspic33ak_i2c_master_read_after_restart()` continues the pending write
+`nora_i2c_master_read_after_restart()` continues the pending write
 transaction by issuing a repeated START, reading data, and then issuing STOP.
 
 If a pending transaction must be terminated without a read phase, call:
 
 ```c
-(void)dspic33ak_i2c_master_stop(DSPIC33AK_I2C_INST_2);
+(void)nora_i2c_master_stop(NORA_I2C_INST_2);
 ```
 
 The no-STOP transaction API is useful for higher-level wrappers or application
@@ -221,7 +255,7 @@ code that needs to keep the I2C bus active across multiple phases.
 
 If both `get_ms` and `pending_timeout_ms` are valid, a later public HAL call can
 detect an expired pending transaction, attempt to issue STOP, clear the pending
-state, and return `DSPIC33AK_I2C_ERR_TIMEOUT`.
+state, and return `NORA_I2C_ERR_TIMEOUT`.
 
 If `pending_timeout_ms` is `0`, pending timeout recovery is disabled.
 
@@ -238,7 +272,7 @@ This keeps the API name and the dsPIC33AK host control bit aligned.
 
 ## STOP completion
 
-The low-level `dspic33ak_i2c_ll_stop_done()` primitive reports the hardware
+The low-level `nora_i2c_ll_stop_done()` primitive reports the hardware
 `STOPE` status directly.
 
 The higher-level blocking STOP path additionally waits for `CON1.PEN` to clear
@@ -254,11 +288,11 @@ blocking STOP path treats STOP as complete only after both conditions are true:
 
 ## I2C slave (device) mode
 
-Include `dspic33ak_i2c_slave.h` to answer as an I2C slave. The slave is
+Include `nora_i2c_slave.h` to answer as an I2C slave. The slave is
 interrupt-driven and callback-based, and supports 7-bit addressing.
 
 ```c
-#include "dspic33ak_i2c_slave.h"
+#include "nora_i2c_slave.h"
 
 static uint8_t reg_file[8];
 static uint8_t rx_idx, tx_idx;
@@ -270,7 +304,7 @@ static void on_stop(void)         { /* transaction complete */ }
 
 void app_i2c_slave_init(void)
 {
-    const dspic33ak_i2c_slave_config_t cfg = {
+    const nora_i2c_slave_config_t cfg = {
         .addr7         = 0x55u,
         .addr_mask     = 0u,      /* 0 = exact address match */
         .clock_stretch = false,   /* STREN: hold SCL for slower callbacks */
@@ -279,28 +313,28 @@ void app_i2c_slave_init(void)
         .on_tx_byte    = on_tx,
         .on_stop       = on_stop,
     };
-    (void)dspic33ak_i2c_slave_init(DSPIC33AK_I2C_INST_3, &cfg);
+    (void)nora_i2c_slave_init(NORA_I2C_INST_3, &cfg);
 }
 ```
 
 For the current classic client-mode slave path, client activity is routed to
 the event interrupt. The application owns that vector and forwards it to
-`dspic33ak_i2c_slave_event_irq()`. The HAL enables the event interrupt source;
+`nora_i2c_slave_event_irq()`. The HAL enables the event interrupt source;
 the application can set the available I2C interrupt priorities through
-`dspic33ak_i2c_set_interrupt_priority()`:
+`nora_i2c_set_interrupt_priority()`:
 
 ```c
-/* once, before/around dspic33ak_i2c_slave_init(): */
-(void)dspic33ak_i2c_set_interrupt_priority(DSPIC33AK_I2C_INST_3, 4u);
+/* once, before/around nora_i2c_slave_init(): */
+(void)nora_i2c_set_interrupt_priority(NORA_I2C_INST_3, 4u);
 
 void __attribute__((__interrupt__, __no_auto_psv__)) _I2C3Interrupt(void)
-{ dspic33ak_i2c_slave_event_irq(DSPIC33AK_I2C_INST_3); }
+{ nora_i2c_slave_event_irq(NORA_I2C_INST_3); }
 
 /* Optional delegate vectors if an integration enables dedicated RX/TX IRQs: */
 void __attribute__((__interrupt__, __no_auto_psv__)) _I2C3RXInterrupt(void)
-{ dspic33ak_i2c_slave_rx_irq(DSPIC33AK_I2C_INST_3); }
+{ nora_i2c_slave_rx_irq(NORA_I2C_INST_3); }
 void __attribute__((__interrupt__, __no_auto_psv__)) _I2C3TXInterrupt(void)
-{ dspic33ak_i2c_slave_tx_irq(DSPIC33AK_I2C_INST_3); }
+{ nora_i2c_slave_tx_irq(NORA_I2C_INST_3); }
 ```
 
 The RX/TX delegates are safe to forward from their vectors, and all three
@@ -325,12 +359,12 @@ callbacks more time. 10-bit addressing and general call are not handled yet.
 
 The blocking API is built from smaller low-level primitives such as:
 
-* `dspic33ak_i2c_ll_start_issue()`
-* `dspic33ak_i2c_ll_restart_issue()`
-* `dspic33ak_i2c_ll_stop_issue()`
-* `dspic33ak_i2c_ll_write_byte_issue()`
-* `dspic33ak_i2c_ll_read_byte_issue()`
-* `dspic33ak_i2c_ll_ack_issue()`
+* `nora_i2c_ll_start_issue()`
+* `nora_i2c_ll_restart_issue()`
+* `nora_i2c_ll_stop_issue()`
+* `nora_i2c_ll_write_byte_issue()`
+* `nora_i2c_ll_read_byte_issue()`
+* `nora_i2c_ll_ack_issue()`
 
 These functions are useful if you want to replace polling loops with your own
 interrupt flags, RTOS waits, or cooperative scheduler waits.
@@ -343,7 +377,7 @@ back-to-back transactions.
 
 The device layer provides:
 
-* `dspic33ak_i2c_set_interrupt_priority()`
+* `nora_i2c_set_interrupt_priority()`
 
 It sets the interrupt priority symbols available for the selected instance on
 the target device. Some instances expose only the event priority symbol; others
@@ -353,14 +387,14 @@ through 7.
 
 The following APIs are reserved for a future small interrupt helper layer:
 
-* `dspic33ak_i2c_irq_enable()`
-* `dspic33ak_i2c_irq_disable()`
-* `dspic33ak_i2c_irq_clear()`
+* `nora_i2c_irq_enable()`
+* `nora_i2c_irq_disable()`
+* `nora_i2c_irq_clear()`
 
 Current implementation returns:
 
 ```c
-DSPIC33AK_I2C_ERR_UNSUPPORTED
+NORA_I2C_ERR_UNSUPPORTED
 ```
 
 The driver does not currently provide a full interrupt-driven transfer state
@@ -376,13 +410,22 @@ The main driver logic accesses registers through a small pointer table.
 This keeps the driver easier to adapt across dsPIC33AK variants where the
 available I2C instance count may differ.
 
+The CPU interrupt bits are **not** in that table. Event / RX / TX flag and enable
+bits live in `IFSx` / `IECx`, which every peripheral in the bank shares, so a
+pointer-and-mask read-modify-write there could undo a bit another interrupt
+changed in between. They are reached instead through per-instance functions in
+the device layer that write the DFP bit aliases (`_I2CxIF`, `_I2CxIE`, ...) with
+literal values, so the compiler emits a single atomic bit operation. That also
+keeps per-device bank knowledge out of the driver: the descriptors used to carry
+hard-coded `IFS2` / `IFS3` masks valid only on one device variant.
+
 ## Notes
 
 * `LBRG` and `HBRG` are set to the same value for a simple 50% duty-cycle SCL setup.
 * BRG calculation uses 64-bit arithmetic internally to avoid overflow while keeping rounded divider behavior.
 * Runtime bus speed change requires an initialized idle instance (see [Runtime bus speed change](#runtime-bus-speed-change)).
 * Blocking STOP waits for `CON1.PEN` to clear, not just `STAT2.STOPE` (see [STOP completion](#stop-completion)).
-* `dspic33ak_i2c_deinit()` forces the peripheral off and clears HAL state; if it
+* `nora_i2c_deinit()` forces the peripheral off and clears HAL state; if it
   recovers a stale pending transaction, it may return that recovery status.
 * This repository does not include Microchip DFP header files.
 
