@@ -15,6 +15,9 @@
  * ISR delegates funnel into one re-entrant-safe service routine that polls
  * STAT1 and acts on whatever is pending. Reading I2CxRCV clears RBF, so if more
  * than one flag is raised for the same byte the extra pass is a harmless no-op.
+ * Only the event delegate is public (nora_i2c_slave.h); the RX/TX pair is
+ * backend-only (nora_i2c_dspic33ak_internal.h) because the number of interrupt
+ * sources a slave has is silicon count, and the device layer owns the vectors.
  *
  * STAT1 tells us what happened:
  *   RBF  - a byte (address or data) is in RCV
@@ -57,6 +60,18 @@ nora_i2c_status_t nora_i2c_slave_init(
     if (r->ADD == 0 || r->MSK == 0 || r->INTC == 0 ||
         !nora_i2c_device_event_irq_is_mapped(inst)) {
         return NORA_I2C_ERR_NOT_PRESENT;
+    }
+
+    /*
+     * The mirror of the guard in nora_i2c_init(): an instance live as a master
+     * must be released with nora_i2c_deinit() before it can answer as a slave.
+     * Taking it here would leave the master engine's initialized flag and its
+     * pending-transaction state behind, so a later master call would act on a
+     * peripheral this engine has reprogrammed. Re-initializing the slave role
+     * itself stays allowed.
+     */
+    if (nora_i2c_get_role(inst) == NORA_I2C_ROLE_MASTER) {
+        return NORA_I2C_ERR_BUSY;
     }
 
     /* Configure with the module disabled. */
