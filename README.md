@@ -29,11 +29,12 @@ A program may include either or both.
 The public API is `nora_*` / `NORA_*`. It replaces the `dspic33ak_*` /
 `DSPIC33AK_*` namespace this repository used before 2026-08, and **there are no
 compatibility aliases** — a consumer moving to this version renames its call
-sites. Apart from the rename, **the public API is unchanged**: the same 41
-functions and 23 macros/enumerators, with the same signatures and the same
-meanings. The work that came with this version is all below the contract (the
-interrupt bits are now reached through the DFP bit aliases instead of a
-pointer table).
+sites. The earlier naming migration preserved the public contract. The current
+alignment also renames `fcy_hz` to `peripheral_clock_hz` and inserts
+`brg_adjust_counts` before `timeout_ms`. Recompile callers and rewrite positional
+configuration initializers as designated fields; update CMSIS wrappers and RTE
+clock/adjustment settings together with the HAL. These structure layouts are
+not ABI-compatible with the earlier headers.
 
 The chip name survives in exactly two places, both deliberate:
 
@@ -62,7 +63,10 @@ Current validation target:
 * Tested bus speeds: 100 kHz, 150 kHz, 200 kHz, 300 kHz, 400 kHz
 
 Other I2C instances may be available depending on the device mapping, but the
-current hardware validation has been performed on I2C2 and I2C3.
+historical hardware validation was performed on I2C2 and I2C3. Those results
+predate the timing/configuration migration and do not qualify this candidate's
+electrical rate. Zero BRG adjustment is uncalibrated; measure SCL and Fast-mode
+timing with the actual input clock, pull-ups and load before publication.
 
 Confirmed operations on the validation target:
 
@@ -126,8 +130,9 @@ static uint32_t app_get_ms(void)
 void app_i2c_init(void)
 {
     const nora_i2c_config_t cfg = {
-        .fcy_hz             = 100000000u,
+        .peripheral_clock_hz = 100000000u, /* actual I2C input clock */
         .bus_hz             = 400000u,
+        .brg_adjust_counts  = 0u,         /* uncalibrated example */
         .timeout_ms         = 10u,
         .get_ms             = app_get_ms,
         .pending_timeout_ms = 0u,
@@ -150,22 +155,23 @@ The bus speed of an already initialized instance can be changed at runtime:
 
 ```c
 (void)nora_i2c_set_bus_speed(NORA_I2C_INST_2,
-                                  100000000u,   /* fcy_hz */
+                                  100000000u,   /* peripheral_clock_hz */
                                   100000u);     /* bus_hz */
 ```
 
 The HAL accepts an arbitrary `bus_hz` value and computes `LBRG` / `HBRG` from
-`fcy_hz`. The currently validated speeds are listed in the Status section. The
+`peripheral_clock_hz`. Historical checked speeds are listed in the Status section. The
 resulting BRG register range is not validated, so the caller is responsible for
-passing an `fcy_hz` / `bus_hz` combination the device can represent.
+passing a `peripheral_clock_hz` / `bus_hz` combination the device can represent.
 
-This API uses the same BRG calculation as `nora_i2c_init()`. The peripheral
+This API uses the same BRG calculation as `nora_i2c_init()` and retains the
+instance's configured `brg_adjust_counts`. The peripheral
 is briefly turned off (`CON1.ON`) around the BRG write and its previous ON state
 is restored.
 
 The instance must be initialized and idle. The call returns:
 
-* `NORA_I2C_ERR_INVALID_ARG` if `inst` is invalid or `fcy_hz` / `bus_hz` is `0`
+* `NORA_I2C_ERR_INVALID_ARG` if `inst` is invalid or `peripheral_clock_hz` / `bus_hz` is `0`
 * `NORA_I2C_ERR_NOT_PRESENT` if the instance does not exist on the device
 * `NORA_I2C_ERR_NOT_INITIALIZED` if the instance has not been initialized
 * `NORA_I2C_ERR_BUSY` if the host state machine is active or a no-STOP
